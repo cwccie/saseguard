@@ -1,0 +1,36 @@
+version: "3.9"
+
+services:
+  analyzer:
+    build: .
+    container_name: saseguard-analyzer
+    volumes:
+      - ./policies:/data/policies:ro
+      - ./reports:/data/reports
+    entrypoint: ["saseguard", "analyze"]
+    command: ["/data/policies/input.json", "--format", "json", "-o", "/data/reports/analysis.json"]
+
+  api:
+    build: .
+    container_name: saseguard-api
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./policies:/data/policies:ro
+    entrypoint: ["python", "-m", "http.server", "8080", "--directory", "/data/policies"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  dashboard:
+    build: .
+    container_name: saseguard-dashboard
+    ports:
+      - "8081:8081"
+    volumes:
+      - ./reports:/data/reports:ro
+    entrypoint: ["python", "-m", "http.server", "8081", "--directory", "/data/reports"]
+    depends_on:
+      - analyzer
